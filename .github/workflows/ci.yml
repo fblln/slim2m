@@ -1,0 +1,189 @@
+name: ci
+
+# ARCHITECTURE.md §7 asks for the no_std cross-build to be in CI "at M1, so the day someone
+# reaches for std::collections it fails immediately rather than eleven milestones later".
+# This is that.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly, for the mutation job below. Nothing else here needs a timer.
+    - cron: "0 4 * * 1"
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  test:
+    name: test and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      # The real-server tier has its own JVM-backed job below. Opting out here is explicit,
+      # so a missing JAR can never masquerade as Leshan coverage.
+      - run: cargo test --workspace --features slim2m-hosted/nosec
+        env:
+          SLIM2M_SKIP_LESHAN: "1"
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - name: DTLS feature compiles with the required C backend
+        run: cargo check -p slim2m-hosted --features dtls
+      - name: docs build without warnings
+        run: cargo doc --workspace --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  no_std:
+    name: core builds for a bare-metal target
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv7em-none-eabihf
+      - uses: Swatinem/rust-cache@v2
+
+      # The point of the whole exercise. `thumbv7em-none-eabihf` has no `std` and no
+      # allocator, so any accidental dependency on either fails here — which is exactly
+      # what should happen, immediately, rather than at M12.
+      - name: no dependencies at all
+        run: cargo build -p slim2m-core --no-default-features --target thumbv7em-none-eabihf
+
+      - name: with every feature that is meant to stay no-alloc
+        run: >
+          cargo build -p slim2m-core --target thumbv7em-none-eabihf
+          --features bootstrap,observe,send,fota,cbor,json
+
+      # A cheap second opinion on slim2m-uno. The real AVR build is the `avr` job below;
+      # this one costs nothing and fails faster on an accidental host assumption.
+      - name: serial codec is no_std
+        run: cargo build -p slim2m-uno --target thumbv7em-none-eabihf
+
+  avr:
+    name: Uno firmware builds for AVR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # AVR is Tier 3: no prebuilt core, so this needs a nightly with rust-src and
+      # -Z build-std. Pinned, because Tier 3 targets are allowed to break — the AVR
+      # backend has already been through one rename (`avr-unknown-gnu-atmega328` is now
+      # `avr-none` plus `-C target-cpu`), and a floating nightly would make that our
+      # outage rather than a scheduled bump.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-07-25
+          components: rust-src
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/slim2m-uno-firmware
+      # The linker. rustc emits AVR object code but hands the link to avr-gcc, so
+      # without this the build fails at the last step with a missing `avr-gcc`.
+      - name: install the AVR toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc binutils-avr
+      - name: build the firmware for atmega328p
+        working-directory: crates/slim2m-uno-firmware
+        env:
+          RUSTFLAGS: -C target-cpu=atmega328p
+        run: cargo build --release --target avr-none -Z build-std=core
+      # 32 kB of flash minus the bootloader is the whole budget. Printing it means a
+      # commit that doubles the firmware is visible in the log rather than at flash time.
+      - name: report the footprint
+        run: >
+          avr-size
+          crates/slim2m-uno-firmware/target/avr-none/release/slim2m-uno-firmware.elf
+
+  minimal-versions:
+    name: declared dependency versions are honest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - name: resolve the oldest versions our manifests claim to accept
+        # If `minicbor = "2.3"` actually needs 2.4 features, this catches it now rather
+        # than in someone else's build six months from now.
+        run: cargo +nightly generate-lockfile -Z minimal-versions
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --workspace --features slim2m-hosted/nosec
+        env:
+          SLIM2M_SKIP_LESHAN: "1"
+
+  fuzz:
+    name: nightly decoder fuzz smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - name: install pinned cargo-fuzz
+        run: cargo install cargo-fuzz --version 0.13.2 --locked
+      - name: fuzz every attacker-controlled decoder
+        run: |
+          for target in path coap senml_cbor senml_json lwm2m_cbor tlv core_link; do
+            cargo +nightly fuzz run "$target" -- -runs=10000 -max_len=4096
+          done
+
+  mutants:
+    name: mutation testing of the deterministic core
+    # Not on every push: a full run is minutes of CPU, and its value is periodic rather
+    # than per-commit — a surviving mutant is a missing test, which is a backlog item, not
+    # a broken build. `workflow_dispatch` makes it available on demand.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: install pinned cargo-mutants
+        run: cargo install cargo-mutants --version 25.0.1 --locked
+      # Scope, exclusions and the known-survivor list live in .cargo/mutants.toml and
+      # mutants-known-survivors.txt, each entry with a reason.
+      - name: every surviving mutant is a known one
+        run: ./scripts/check-mutants.sh
+      - name: keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutants-report
+          path: mutants.out/
+
+  leshan:
+    name: real-server integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: Swatinem/rust-cache@v2
+      - name: cache Eclipse Leshan demo server
+        id: leshan-cache
+        uses: actions/cache@v4
+        with:
+          path: target/leshan-demo-server.jar
+          key: leshan-demo-server-2x-last-successful-v1
+      - name: download Eclipse Leshan demo server
+        if: steps.leshan-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p target
+          curl --fail --location --retry 3 \
+            https://download.eclipse.org/leshan/2.x/lastSuccessfulBuild/artifact/leshan-demo-server.jar \
+            --output target/leshan-demo-server.jar
+      - name: register, read and de-register through Leshan
+        run: cargo test -p slim2m-hosted --features nosec --test leshan -- --nocapture
+      - name: PSK handshake, registration and session renewal through Leshan
+        run: cargo test -p slim2m-hosted --features dtls --test leshan_dtls -- --nocapture
+      # Leshan is handed the uCIFI object models, so its decoder — not ours — is the
+      # oracle for the declared type of every 3400-range resource.
+      - name: uCIFI Smart City data model through Leshan
+        run: cargo test -p slim2m-hosted --features nosec --test leshan_smartcity -- --nocapture

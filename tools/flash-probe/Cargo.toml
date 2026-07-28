@@ -1,0 +1,30 @@
+[package]
+name = "slim2m-flash-probe"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[dependencies]
+slim2m-core = { path = "../../crates/slim2m-core" }
+
+[features]
+default = []
+common = ["slim2m-core/objects"]
+full = [
+    "common",
+    "slim2m-core/bootstrap",
+    "slim2m-core/observe",
+    "slim2m-core/send",
+    "slim2m-core/fota",
+    "slim2m-core/cbor",
+]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+[workspace]
+members = ["."]

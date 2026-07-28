@@ -1,0 +1,45 @@
+[package]
+name = "slim2m-core"
+description = "Sans-I/O LwM2M client core. no_std and no alloc."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+# Optional and off by default, so `--no-default-features` still builds with zero
+# dependencies. Both libraries are no_std and no-alloc, so they preserve the guarantees
+# in ARCHITECTURE.md §3–§4.1.
+minicbor = { workspace = true, optional = true }
+ryu = { version = "1.0.20", default-features = false, optional = true }
+# Transcendental arithmetic for the astro clock (`astro.rs`). Rust has no `sin` in
+# `core`, so a no_std sunset calculation needs one of: this crate, hand-rolled minimax
+# polynomials, or moving the calculation out of the core. `libm` wins because it is
+# maintained by rust-lang itself (in `compiler-builtins`), is MIT, no_std, and has zero
+# dependencies of its own — the same bar minicbor and ryu were held to (AGENTS.md
+# invariant 5, ARCHITECTURE.md 2.4). Optional, so only a device that schedules by the
+# sun links soft-float trigonometry.
+libm = { version = "0.2.16", default-features = false, optional = true }
+
+[features]
+default = []
+# Opt-in features replace the compile-time flag header every constrained client has
+# (Wakaama's preprocessor switches, Zephyr's Kconfig). See ARCHITECTURE.md §4.4.
+bootstrap = []
+observe = []
+send = []
+fota = []
+# The standard objects /0, /1 and /3. Off by default so the minimal build stays minimal;
+# any client that actually registers wants them.
+objects = []
+# SenML CBOR / LwM2M CBOR / CBOR content formats.
+cbor = ["dep:minicbor"]
+# Allocation-free SenML JSON. Ryū is no_std and only supplies exact finite-f64 rendering.
+json = ["dep:ryu"]
+# uCIFI Smart City objects (3416, 3417, 3452, 3454, 3457) and the astro clock behind
+# them. Implies `objects`: a Smart City device is a device, and registers as one.
+smart-city = ["objects", "dep:libm"]
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"

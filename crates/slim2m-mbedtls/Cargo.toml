@@ -1,0 +1,19 @@
+[package]
+name = "slim2m-mbedtls"
+description = "Narrow safe Rust boundary for the vendored mbedTLS 4.2 DTLS client."
+version = "0.0.1"
+edition = "2021"
+license = "Apache-2.0"
+authors = ["fabio ellena <ellena.fabio@gmail.com>"]
+links = "slim2m_mbedtls"
+build = "build.rs"
+
+[build-dependencies]
+bzip2 = "0.6"
+cc = "1.2"
+cmake = "0.1"
+sha2 = "0.10"
+tar = "0.4"
+
+[lints.rust]
+missing_docs = "warn"

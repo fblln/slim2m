@@ -1,0 +1,36 @@
+# Unanchored so nested build directories are covered too: slim2m-mbedtls builds mbedTLS
+# from source into crates/slim2m-mbedtls/target/, which a leading-slash rule would miss
+# and which is ~10,000 files of vendored C and build output.
+target/
+/fuzz/artifacts
+Cargo.lock
+.DS_Store
+
+# Specification texts are copyright Open Mobile Alliance and carry a use-permission
+# notice. Keep your own copies here, but do not commit them, and do not commit the
+# verbatim requirement inventories that tools/extract-requirements.py generates.
+# See CONFORMANCE.md §0.
+/spec/*.pdf
+/spec/*.html
+/spec/*.txt
+/spec/requirements-*.md
+/spec/requirements-*.csv
+
+# Leshan demo server and its logs, fetched by scripts/leshan-smoke.sh
+/target/leshan*
+
+# Dropped in the working directory by Leshan's Californium stack when it runs
+/Californium*.properties
+
+# Working documents: design rationale, conformance matrix, backlog and handoff notes.
+# Kept local, not published — the README is the only prose the repository ships.
+/AGENTS.md
+/ARCHITECTURE.md
+/BACKLOG.md
+/CONFORMANCE.md
+/HANDOFF.md
+/backlog/
+
+# cargo-mutants output trees
+/mutants.out/
+/mutants.out.old/

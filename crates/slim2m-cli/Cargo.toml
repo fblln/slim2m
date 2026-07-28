@@ -1,0 +1,21 @@
+[package]
+name = "slim2m-cli"
+description = "Runnable LwM2M client: point it at a server and it registers."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+slim2m-core = { path = "../slim2m-core", features = ["cbor", "json", "objects", "fota"] }
+slim2m-hosted = { path = "../slim2m-hosted", features = ["dtls"] }
+
+# Deliberately none beyond the workspace. Argument parsing is std::env::args until the
+# flag set justifies a parser — see ARCHITECTURE.md §2.3 for why this crate exists at all.
+
+[[bin]]
+name = "slim2m"
+path = "src/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"

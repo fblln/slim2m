@@ -1,0 +1,44 @@
+# Its own workspace: excluded from the root one because it only links for AVR, and an
+# excluded member cannot inherit `workspace.package` fields from a root it is not in.
+[workspace]
+
+[package]
+name = "slim2m-uno-firmware"
+description = "Arduino Uno firmware: ambient sensor and PWM lamp behind the slim2m serial frame codec."
+version = "0.0.1"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["fabio ellena <ellena.fabio@gmail.com>"]
+
+[dependencies]
+# The frame codec, compiled here for AVR and on the host for the bridge. One definition
+# of the wire format, two targets — that is the whole reason slim2m-uno is its own crate.
+slim2m-uno = { path = "../slim2m-uno" }
+
+# NOT USED: avr-device / arduino-hal. They are the idiomatic route and would be right for
+# a firmware with interrupts, timers and several peripherals. This one touches four
+# peripherals through nine registers; the HAL costs a git dependency (arduino-hal is not
+# published), a build-time SVD expansion, and a stack of embedded-hal traits, to replace
+# about forty lines of volatile writes. See the `mmio` module for the bargain that buys.
+
+[[bin]]
+name = "slim2m-uno-firmware"
+path = "src/main.rs"
+test = false
+bench = false
+
+# Size, not speed: the ATmega328P has 32 kB of flash and this must leave room for the
+# bootloader. LTO and one codegen unit are worth several hundred bytes each here.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = false
+
+[lints.rust]
+missing_docs = "warn"
+# Register access is a volatile write to a fixed address; there is no safe way to spell
+# it and no HAL here to hide it. Confined to the `mmio` module, which is the only place
+# in the crate allowed to use it.
+unsafe_code = "allow"

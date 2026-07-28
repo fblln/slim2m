@@ -1,0 +1,88 @@
+# Provenance of the vendored uCIFI object models.
+#
+# These files are evidence: they are what Leshan is given so that its decoder, rather than
+# ours, checks the declared type of every 3400-range resource. A test whose oracle is a
+# vendored file needs to be able to say where that file came from and prove it has not
+# drifted — otherwise "Leshan agreed with us" means only "Leshan agreed with a file we
+# also wrote".
+#
+# `ucifi_models_match_their_recorded_provenance` in `tests/ucifi_models.rs` checks every
+# digest and every declared version on each run. It is the reason `just ucifi-models` can
+# be run safely: a refresh that changes anything fails the suite instead of silently
+# altering what the conformance assertions are measured against.
+
+[source]
+repository = "https://github.com/OpenMobileAlliance/lwm2m-registry"
+branch = "prod"
+# The upstream commit these files were taken from. Recorded rather than "latest" because
+# "latest" is not a version — it is whatever the registry happened to hold that morning.
+commit = "ff6d8d4c456b556e4e23d0c7fa26cd4ed5f3f0bf"
+committed = "2026-07-21T13:20:21Z"
+retrieved = "2026-07-28"
+licence = "BSD-3-Clause, (c) uCIFI Alliance and Open Mobile Alliance"
+
+# One row per file: the SHA-256 of the bytes as vendored, and the schema versions the file
+# declares. `object_version` is the one that reaches the wire — the client advertises it in
+# the Register object list, and a server that assumed the implicit 1.0 would decode the
+# wrong resource set.
+#
+# `patched = true` marks a file that is **not** byte-identical to upstream. There is
+# exactly one, and its digest is therefore of our copy, not of the published bytes.
+
+[[model]]
+object = 3416
+name = "Outdoor lamp controller"
+sha256 = "db36141e73759ce1fd59382ca780a94a8ae1b387b7e24ecedd422fb6cf5baa20"
+object_version = "3.0"
+lwm2m_version = "1.0"
+resources = 66
+
+[[model]]
+object = 3417
+name = "Luminaire asset"
+sha256 = "b9b4007ba596f2b5c8158f182de213a44edcc81dd798f7ab205de45b90ad5519"
+object_version = "1.0"
+lwm2m_version = "1.0"
+resources = 14
+
+[[model]]
+object = 3452
+name = "Program Scheduler"
+sha256 = "34a688e9b8bf37a1b969e8804e75e6ccf9e8c25e8dd97c78082c478f585f44ed"
+object_version = "1.0"
+lwm2m_version = "1.0"
+resources = 10
+
+[[model]]
+object = 3453
+name = "Calendar Rule"
+sha256 = "87a91c4cd6b26ebc00ebcccfbb1bc5b1792bad7cc606b4527667a8c4bd07d040"
+object_version = "1.0"
+lwm2m_version = "1.0"
+resources = 6
+
+[[model]]
+object = 3454
+name = "Program Function"
+sha256 = "23c757c5898cd15dc4fd359d85b91efd7bb8217e45f48756df1cac11977277e1"
+object_version = "1.0"
+lwm2m_version = "1.0"
+resources = 10
+
+[[model]]
+object = 3457
+name = "Program Manager"
+sha256 = "a2236d5282c078abeed6d0c7e86ace61b07f3aaa8bbf0235bacfa6548f40b93b"
+object_version = "1.1"
+lwm2m_version = "1.0"
+resources = 21
+# The published file does not parse: `</Resources>` closes before Items 100-103, leaving
+# four `<Item>` elements as direct children of `<Object>` where the DDF schema requires
+# `<Description2>`. Leshan rejects the whole file and silently falls back to decoding
+# Program Manager as all-Strings — exactly the failure `-m` exists to prevent.
+#
+# The vendored copy moves that one closing tag. Nothing else is changed, and the file
+# parses to the same 21 resources the published one describes. See README.md and
+# CONFORMANCE.md section 10.
+patched = true
+patch = "moved the closing </Resources> tag to after Item 103"

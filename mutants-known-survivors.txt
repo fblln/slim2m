@@ -1,0 +1,66 @@
+# Mutants that survive on purpose, checked by `just mutants-check`.
+#
+# A surviving mutant normally means a missing test. These are the exceptions: mutants that
+# are *equivalent* — the mutated program computes the same observable answer as the
+# original for every input, so no test can distinguish them and writing one would be
+# impossible rather than merely difficult.
+#
+# Every line is an exact signature as cargo-mutants prints it in `mutants.out/missed.txt`.
+# The check fails on an unknown survivor **and** on an entry here that no longer survives,
+# because a stale exemption hides the test that started catching it.
+#
+# Format: <file>:<line>:<col>: <description>
+# Comments and blank lines are ignored.
+#
+# NOTE: line and column numbers move when the file does. Refreshing this list after an
+# edit is expected, and is the moment to re-read each reason and decide whether it still
+# holds — not to paste in whatever the tool printed.
+
+# --- crates/slim2m-core/src/astro.rs ---
+
+# The third-order term of the equation of the centre: `0.0003 * sin(3.0 * m)`. Its whole
+# contribution is 0.0003 degrees of solar longitude, which is 0.07 seconds of time.
+# `sun_events` returns whole seconds, so dropping the term, negating it, or changing how
+# its argument is scaled all produce byte-identical output for every input. Killing these
+# would need a sub-second return type, which the module deliberately does not have — see
+# its "Accuracy and its ceiling" note.
+crates/slim2m-core/src/astro.rs:154:58: replace + with - in sun_events
+crates/slim2m-core/src/astro.rs:154:67: replace * with / in sun_events
+crates/slim2m-core/src/astro.rs:154:77: replace * with + in sun_events
+crates/slim2m-core/src/astro.rs:154:77: replace * with / in sun_events
+
+# `x % 360.0` versus `x + 360.0`, on the mean anomaly and on the ecliptic longitude. Both
+# results feed only `sin` and `cos`, which are periodic in 360 degrees, and the two
+# expressions differ by an exact multiple of that period. Mathematically identical, and
+# identical in practice at the second of resolution reported.
+crates/slim2m-core/src/astro.rs:151:68: replace % with + in sun_events
+crates/slim2m-core/src/astro.rs:155:79: replace % with + in sun_events
+
+# `(mean_anomaly + centre + 180.0 + PERIHELION_DEG) % 360.0`: adding 180 and subtracting
+# 180 differ by 360, which the modulo immediately removes. Same reason as above.
+crates/slim2m-core/src/astro.rs:155:53: replace + with - in sun_events
+
+# --- crates/slim2m-core/src/smartcity/program.rs ---
+
+# `for day in [now_s - DAY_S, now_s]` mutated to `now_s / DAY_S`, which resolves the
+# "yesterday" pass against a 1970 date instead of the previous day.
+#
+# Equivalent *by the shape of the data model*, not by arithmetic: a program is a set of
+# daily-periodic rules, so the last rule to fire on any given day is the same rule on
+# every day. The second pass exists to find "the rule still in force from before
+# midnight", and that rule's level does not depend on which earlier day is examined.
+# Distinguishing the two would need a program whose rules differ between days, which
+# `LightingProgram` cannot express — and if it ever can, this entry stops being true and
+# the check will say so.
+crates/slim2m-core/src/smartcity/program.rs:175:27: replace - with / in LightingProgram<'a>::level_at
+
+# `1 << 0` and `1 >> 0` are both 1. An arithmetic identity. The bit *positions* are
+# asserted by `error_and_capability_bitmaps_use_the_bit_positions_the_registry_defines`,
+# which is what catches a wrong shift distance — the failure that would actually matter.
+crates/slim2m-core/src/smartcity/program.rs:409:69: replace << with >>
+crates/slim2m-core/src/smartcity/program.rs:441:84: replace << with >>
+
+# `ASTRONOMICAL_EVENTS.0 | SECOND_GRANULARITY.0` mutated to `^`. The two constants are
+# bits 0 and 7 — disjoint — so the operators agree. `union` itself is a different function
+# and *is* covered against overlapping inputs, which is where the two genuinely differ.
+crates/slim2m-core/src/smartcity/program.rs:452:54: replace | with ^

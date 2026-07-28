@@ -1,0 +1,36 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/slim2m-core",
+    "crates/slim2m-cli",
+    "crates/slim2m-hosted",
+    "crates/slim2m-uno",
+]
+# Excluded from the default workspace, each for its own reason:
+#  - slim2m-mbedtls needs a C toolchain, so core-only work should not have to have one.
+#  - slim2m-uno-firmware only links for AVR, so `cargo test --workspace` on a host must
+#    not try to build it.
+exclude = ["crates/slim2m-mbedtls", "crates/slim2m-uno-firmware"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["fabio ellena <ellena.fabio@gmail.com>"]
+repository = "https://github.com/fabioellena/slim2m"
+
+[workspace.dependencies]
+# CBOR, for SenML CBOR / LwM2M CBOR / CBOR (Core §7.5.3–7.5.7).
+# no_std and no-alloc capable, which is why it can live in the core crate.
+# Verified 2026-07: v2.3.0, BlueOak-1.0.0, ~3.5M recent downloads.
+minicbor = { version = "2.3", default-features = false }
+
+# NOT USED: coap-lite. Superseded by the no-alloc codec in slim2m-core::coap —
+# see ARCHITECTURE.md §2.2 for why writing it cost less than converting from it.
+
+# DTLS 1.2 through a narrow safe boundary over the checksum-pinned official
+# mbedTLS 4.2.0 release. It is excluded from the default workspace so a core-only
+# build needs neither the archive nor a C toolchain. See ARCHITECTURE.md §5.1.
+slim2m-mbedtls = { path = "crates/slim2m-mbedtls" }
+
+# NOT USED: coap-zero. See ARCHITECTURE.md §2.1 for why it was rejected.

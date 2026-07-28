@@ -1,0 +1,64 @@
+[package]
+name = "slim2m-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+slim2m-core = { path = "../crates/slim2m-core", features = ["cbor", "json"] }
+
+[[bin]]
+name = "path"
+path = "fuzz_targets/path.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "coap"
+path = "fuzz_targets/coap.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "senml_cbor"
+path = "fuzz_targets/senml_cbor.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "lwm2m_cbor"
+path = "fuzz_targets/lwm2m_cbor.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "core_link"
+path = "fuzz_targets/core_link.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "senml_json"
+path = "fuzz_targets/senml_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tlv"
+path = "fuzz_targets/tlv.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+members = ["."]

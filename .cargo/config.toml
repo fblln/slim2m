@@ -1,0 +1,5 @@
+# RFC 7925 and LwM2M require accepting PSKs up to 64 bytes. mbedTLS 4.2
+# otherwise compiles with a 32- or 48-byte MBEDTLS_PSK_MAX_LEN default,
+# causing it to reject an otherwise valid provisioned credential.
+[env]
+CFLAGS = { value = "-DMBEDTLS_PSK_MAX_LEN=64", force = true }

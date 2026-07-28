@@ -1,0 +1,11 @@
+[package]
+name = "slim2m-ram-probe"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[dependencies]
+slim2m-core = { path = "../../crates/slim2m-core", features = ["cbor", "objects"] }
+
+[workspace]
+members = ["."]

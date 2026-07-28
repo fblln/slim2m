@@ -1,0 +1,35 @@
+[package]
+name = "slim2m-hosted"
+description = "std/POSIX implementations of slim2m-core's trait seams: clock, entropy, storage, UDP and optional DTLS."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+slim2m-core = { path = "../slim2m-core", features = [
+    "cbor",
+    "json",
+    "objects",
+    "fota",
+    "smart-city",
+] }
+
+# The serial frame codec, shared verbatim with the AVR firmware so the two ends of the
+# Uno link cannot drift apart.
+slim2m-uno = { path = "../slim2m-uno" }
+
+# DTLS. Optional so `cargo test` needs no C toolchain; enable for anything real.
+slim2m-mbedtls = { workspace = true, optional = true }
+
+[features]
+default = []
+# DTLS-PSK via mbedTLS. Requires a C compiler.
+dtls = ["dep:slim2m-mbedtls"]
+# Test and local interoperability only. Production/default builds intentionally expose
+# no unsecured socket transport.
+nosec = []
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"

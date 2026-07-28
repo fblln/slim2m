@@ -1,0 +1,53 @@
+# cargo-mutants configuration. Run it with `just mutants`.
+#
+# Mutation testing answers the question line coverage cannot: not "was this line run"
+# but "would anything have noticed if it were wrong". It matters most here because this
+# is a protocol client whose faults are silent — a wrong response code, a dimming level
+# that clamps instead of refusing, a sunset computed ninety seconds off. All of those
+# execute cleanly and produce a plausible answer, so a test that merely runs them passes.
+
+# A mutant that hangs is a caught mutant only if the runner gives up. The deterministic
+# suite finishes in well under a second, so a generous multiple is still fast, and the
+# floor keeps a cold-cache first build from being scored as a timeout.
+timeout_multiplier = 5.0
+minimum_test_timeout = 60
+
+# The examined modules need `smart-city` (which implies `objects`) plus the codec
+# features; without them the code is not compiled at all and every mutant in it reads as
+# "unviable" rather than as untested.
+#
+# Deliberately not `--all-features`: it additionally pulls in bootstrap, observe, send and
+# fota, none of which the examined files touch, and every one of them is extra code to
+# compile and extra tests to run *for every mutant*. Narrowing this is the single largest
+# saving available — see `just mutants` for the rest.
+additional_cargo_args = ["--features", "smart-city,cbor,json"]
+
+# Skipped, with reasons. Each of these is a place where a surviving mutant would not
+# indicate a missing test.
+exclude_re = [
+    # Trait-required accessors that return a borrowed field. A mutant here replaces the
+    # body with a different empty slice; the type system already constrains it and the
+    # object-level tests cover the behaviour that matters.
+    "impl Default for",
+    # Debug is presentation, exercised only by assertion messages.
+    "impl Debug for",
+]
+
+# The **enforced** scope: modules driven to zero unexplained survivors, and kept there by
+# `just mutants-check`. Keeping this list small is deliberate — a gate that is mostly
+# exceptions is not a gate, and a full-core sweep takes long enough that nobody runs it in
+# an edit loop.
+#
+# `just mutants-sweep` examines the wider deterministic core (path, attr, response,
+# format, exec, link, tlv, blockwise) without enforcing it. That surface has 89 surviving
+# mutants today, tracked as `task-111` rather than hidden here: they are pre-existing
+# gaps, and silently widening this list to cover them would turn the gate green without
+# writing a single test.
+#
+# Deliberately never examined: `endpoint/` (its dispatch is covered by the Leshan tier,
+# which would need a JVM per mutant) and `machine.rs` (timer behaviour, covered by the
+# scripted server). Both are I/O-shaped, which is where mutation testing stops paying.
+examine_globs = [
+    "crates/slim2m-core/src/astro.rs",
+    "crates/slim2m-core/src/smartcity/**.rs",
+]
